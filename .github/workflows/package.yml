@@ -12,6 +12,17 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
+      - name: Install WP-CLI
+        run: |
+          sudo curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+            https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+            -o /usr/local/bin/wp-cli.phar
+          sudo tee /usr/local/bin/wp >/dev/null <<'EOF'
+          #!/usr/bin/env bash
+          exec php -d memory_limit=1024M /usr/local/bin/wp-cli.phar "$@"
+          EOF
+          sudo chmod +x /usr/local/bin/wp
+
       - uses: spider-themes/package@v1
         with:
           slug: ${{ vars.SLUG }}
