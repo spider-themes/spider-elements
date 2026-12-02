@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 } ?>
 
 <div class="spel_icon_box">
-    <a <?php spel_button_link($settings['box_link']); ?> class="box_bg_shape">
+    <a <?php spel_button_link( $settings['box_link'] ?? [] ); ?> class="box_bg_shape">
         <?php if ( ! empty( $settings['i_box_icon'] ) ) { ?>
             <div class="box_icon">
                 <span class="box_main_icon">

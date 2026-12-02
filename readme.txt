@@ -1,7 +1,7 @@
 === Spider Elements - Premium Elementor Widgets & Addons Library ===
 Contributors: mdjwel, spiderdevs, arifrahman1, alimran01, delweratjk, codersajjad, akramhossain
 Tags: elementor widgets, elementor addons, elementor, page builder, drag and drop
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 Requires at least: 5.0
 Tested up to: 7.1.3
 Requires PHP: 7.4
@@ -229,6 +229,9 @@ Turn it off with the Share anonymous usage switch, or add `define( 'SPIDER_ELEME
 * [Spider Themes](https://spiderthemes.net) — [Terms](https://spiderthemes.net/terms) — [Privacy](https://spiderthemes.net/privacy)
 
 == Changelog ==
+
+= 1.9.2 (02 December 2026) =
+* Fixed: Hardened custom attribute sanitization and escaping in Icon Box and shared link/image helpers to prevent Stored XSS (CVE-2026-2125).
 
 = 1.9.1 (13 October 2026) =
 * Updated: Updated Freemius SDK to the latest version.

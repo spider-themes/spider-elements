@@ -70,6 +70,89 @@ if ( ! function_exists( 'spel_get_title_tags' ) ) {
 }
 
 /**
+ * Validate and sanitize a single HTML attribute name/value pair.
+ *
+ * Rejects event handlers (on*), framework directives (x-*, hx-*, v-*, ng-*),
+ * dangerous URL/script/style attributes, malformed attribute names, and
+ * executable URI schemes in attribute values.
+ *
+ * @param string $attr_name  Raw attribute name.
+ * @param string $attr_value Raw attribute value.
+ * @return array{0: string, 1: string}|null Sanitized [name, value] pair or null if rejected.
+ */
+if ( ! function_exists( 'spel_sanitize_html_attribute' ) ) {
+	function spel_sanitize_html_attribute( string $attr_name, string $attr_value ): ?array {
+		$name = strtolower( trim( $attr_name ) );
+
+		// Reject empty or malformed HTML attribute names instead of mutating them.
+		// Allows standard attributes, data-*, and aria-* (ASCII letter start, no colons/spaces/quotes).
+		if ( ! preg_match( '/^[a-z][a-z0-9_-]*$/', $name ) ) {
+			return null;
+		}
+
+		// Block all inline event handlers (on*) and client-side framework execution prefixes.
+		$blocked_prefixes = [ 'on', 'x-', 'hx-', 'v-', 'ng-' ];
+		foreach ( $blocked_prefixes as $prefix ) {
+			if ( 0 === strpos( $name, $prefix ) ) {
+				return null;
+			}
+		}
+
+		// Block attributes capable of script execution, style injection, URL hijacking, or tracking.
+		$blocked_names = [
+			'href',
+			'src',
+			'srcset',
+			'srcdoc',
+			'action',
+			'formaction',
+			'style',
+			'ping',
+			'cite',
+			'poster',
+			'background',
+			'codebase',
+			'longdesc',
+			'manifest',
+			'profile',
+			'usemap',
+			'data',
+			'dynsrc',
+			'lowsrc',
+			'archive',
+			'classid',
+			'xmlns',
+			'is',
+			'http-equiv',
+			'content',
+			'popovertarget',
+			'popovertargetaction',
+			'command',
+			'commandfor',
+		];
+		if ( in_array( $name, $blocked_names, true ) ) {
+			return null;
+		}
+
+		$value = wp_check_invalid_utf8( $attr_value );
+		$value = wp_kses_no_null( $value, [ 'slash_zero' => 'remove' ] );
+		$value = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value );
+		$value = trim( (string) $value );
+
+		// Normalize HTML entities and whitespace/control characters on a copy to detect obfuscated JS/data URIs.
+		$normalized_value = wp_kses_normalize_entities( $value );
+		$normalized_value = html_entity_decode( $normalized_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$normalized_value = preg_replace( '/[\s\x00-\x1F\x7F]+/', '', (string) $normalized_value );
+
+		if ( preg_match( '/^(javascript|vbscript|data):/i', (string) $normalized_value ) ) {
+			return null;
+		}
+
+		return [ $name, $value ];
+	}
+}
+
+/**
  * Echo button link attributes.
  *
  * @param array $settings_key Settings array.
@@ -78,34 +161,32 @@ if ( ! function_exists( 'spel_get_title_tags' ) ) {
  */
 if ( ! function_exists( 'spel_button_link' ) ) {
 	function spel_button_link( $settings_key, $is_echo = true ): void {
-		if ( $is_echo ) {
-			echo ! empty( $settings_key['url'] ) ? 'href="' . esc_url( $settings_key['url'] ) . '"' : '';
-			echo $settings_key['is_external'] ? ' target="_blank"' : '';
-			echo $settings_key['nofollow'] ? ' rel="nofollow"' : '';
+		if ( ! $is_echo || ! is_array( $settings_key ) ) {
+			return;
+		}
 
-			if ( ! empty( $settings_key['custom_attributes'] ) ) {
-				$attrs = explode( ',', $settings_key['custom_attributes'] );
+		$url = ! empty( $settings_key['url'] ) && is_string( $settings_key['url'] ) ? esc_url( $settings_key['url'] ) : '';
+		if ( '' !== $url ) {
+			echo 'href="' . $url . '"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped via esc_url().
+		}
 
-				if ( is_array( $attrs ) ) {
-					foreach ( $attrs as $data ) {
-						$data_attrs = explode( '|', $data, 2 );
-						$attr_name  = trim( $data_attrs[0] );
-						$attr_value = isset( $data_attrs[1] ) ? trim( $data_attrs[1] ) : '';
+		echo ! empty( $settings_key['is_external'] ) ? ' target="_blank"' : '';
+		echo ! empty( $settings_key['nofollow'] ) ? ' rel="nofollow"' : '';
 
-						// Security: Sanitize attribute name (allow alphanumeric, dashes, colons)
-						$attr_name = preg_replace( '/[^a-zA-Z0-9_\-:]/', '', $attr_name );
+		if ( ! empty( $settings_key['custom_attributes'] ) && is_string( $settings_key['custom_attributes'] ) ) {
+			$attrs = explode( ',', $settings_key['custom_attributes'] );
 
-						// Security: Prevent XSS — block event handlers (on*), style injection,
-						// and attributes that can execute scripts or hijack navigation/tracking.
-						if ( preg_match( '/^(on|href|src|formaction|style|ping)/i', $attr_name ) ) {
-							continue;
-						}
+			foreach ( $attrs as $data ) {
+				$data_attrs = explode( '|', $data, 2 );
+				$attr_name  = $data_attrs[0] ?? '';
+				$attr_value = $data_attrs[1] ?? '';
 
-						if ( ! empty( $attr_name ) ) {
-							echo ' ' . esc_attr( $attr_name ) . '="' . esc_attr( $attr_value ) . '"';
-						}
-					}
+				$sanitized = spel_sanitize_html_attribute( $attr_name, $attr_value );
+				if ( null === $sanitized ) {
+					continue;
 				}
+
+				echo ' ' . esc_attr( $sanitized[0] ) . '="' . esc_attr( $sanitized[1] ) . '"';
 			}
 		}
 	}
@@ -330,17 +411,14 @@ if ( ! function_exists( 'spel_el_image' ) ) {
 			$class_attr = ! empty( $class ) ? ' class="' . esc_attr( $class ) . '"' : '';
 			$atts_str   = '';
 
-			if ( ! empty( $atts ) ) {
+			if ( ! empty( $atts ) && is_array( $atts ) ) {
 				foreach ( $atts as $k => $att ) {
-					// Security: Sanitize attribute name (allow alphanumeric, dashes, colons)
-					$k = preg_replace( '/[^a-zA-Z0-9_\-:]/', '', $k );
-
-					// Security: Prevent XSS by blocking event handlers (on*) and critical attributes
-					if ( empty( $k ) || preg_match( '/^(on|style|formaction|src|href)/i', $k ) ) {
+					$sanitized = spel_sanitize_html_attribute( (string) $k, (string) $att );
+					if ( null === $sanitized ) {
 						continue;
 					}
 
-					$atts_str .= ' ' . esc_attr( $k ) . '="' . esc_attr( $att ) . '"';
+					$atts_str .= ' ' . esc_attr( $sanitized[0] ) . '="' . esc_attr( $sanitized[1] ) . '"';
 				}
 			}
 

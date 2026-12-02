@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 } ?>
 
 <div class="icon_box_two">
-    <a <?php spel_button_link($settings['box2_link']); ?>>
+    <a <?php spel_button_link( $settings['box2_link'] ?? [] ); ?>>
         <div class="box2_bg_shape">
             <?php if ( ! empty( $settings['i_box_icon'] ) ) { ?>
                 <span class="box_main_icon"><?php \Elementor\Icons_Manager::render_icon( $settings['i_box_icon'], [ 'aria-hidden' => 'true' ] ); ?></span>
