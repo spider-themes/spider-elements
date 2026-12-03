@@ -3,7 +3,7 @@ Contributors: mdjwel, spiderdevs, arifrahman1, alimran01, delweratjk, codersajja
 Tags: elementor widgets, elementor addons, elementor, page builder, drag and drop
 Stable tag: 1.9.2
 Requires at least: 5.0
-Tested up to: 7.1.3
+Tested up to: 7.1.5
 Requires PHP: 7.4
 License: GPL2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -230,8 +230,10 @@ Turn it off with the Share anonymous usage switch, or add `define( 'SPIDER_ELEME
 
 == Changelog ==
 
-= 1.9.2 (02 December 2026) =
+= 1.9.2 (4 December 2026) =
 * Fixed: Hardened custom attribute sanitization and escaping in Icon Box and shared link/image helpers to prevent Stored XSS (CVE-2026-2125).
+* Improved: Redesigned telemetry settings card with responsive and RTL support.
+* Fixed: Testimonial widget dark mode styling.
 
 = 1.9.1 (13 October 2026) =
 * Updated: Updated Freemius SDK to the latest version.
